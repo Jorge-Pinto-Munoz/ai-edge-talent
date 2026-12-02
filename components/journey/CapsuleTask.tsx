@@ -6,8 +6,9 @@ import { submitTask } from "@/lib/journey/actions";
 import { DropUpload, type UploadedFile } from "./FileUpload";
 import { SUBMISSION_MAX_MB, acceptAttr, fileAllowed, formatsLabel, type FormatKey } from "@/lib/journey/formats";
 import { Callout } from "@/components/ui";
+import { simOk } from "./simulation";
 
-export function TaskForm({ capsuleId, blockedReason, template = false, formats = ["pdf"] }: { capsuleId: string; blockedReason: string | null; template?: boolean; formats?: FormatKey[] }) {
+export function TaskForm({ capsuleId, blockedReason, template = false, formats = ["pdf"], simulate = false }: { capsuleId: string; blockedReason: string | null; template?: boolean; formats?: FormatKey[]; simulate?: boolean }) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -31,6 +32,7 @@ export function TaskForm({ capsuleId, blockedReason, template = false, formats =
           multiple={!template}
           allowed={(n) => fileAllowed(n, formats)}
           title={template ? "Arrastra aquí tu plantilla completada" : "Arrastra aquí tus archivos"}
+          simulate={simulate}
           onUploaded={(f) => setFiles((x) => (template ? [f] : [...x, f]))}
         />
       )}
@@ -57,7 +59,8 @@ export function TaskForm({ capsuleId, blockedReason, template = false, formats =
         disabled={pending || (template && files.length === 0)}
         onClick={() =>
           start(async () => {
-            if (!confirm("¿Enviar tu entrega? Quedará registrada como un intento.")) return;
+            if (!confirm(simulate ? "Simulación: ¿enviar la entrega? No se guardará nada." : "¿Enviar tu entrega? Quedará registrada como un intento.")) return;
+            if (simulate) { setMsg({ ok: true, text: simOk(`entrega enviada con ${files.length} archivo(s); quedaría «En revisión».`) }); return; }
             const r = await submitTask(capsuleId, text, files);
             setMsg({ ok: r.ok, text: r.message });
             if (r.ok) { setText(""); setFiles([]); router.refresh(); }

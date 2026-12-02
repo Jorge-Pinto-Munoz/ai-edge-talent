@@ -97,7 +97,7 @@ export function JourneyApp({ v }: { v: JourneyView }) {
       {v.preview && (
         <div className="jr-preview" role="note">
           <Icon name="user" size={18} />
-          <span>{v.preview.demo ? <><strong>Cuenta de demostración</strong> · datos ficticios. Puedes recorrer todo; los envíos están desactivados.</> : <><strong>Vista de admin</strong> · así ve su journey {v.preview.label}. Puedes recorrer todo; los envíos están desactivados.</>}</span>
+          <span>{v.preview.demo ? <><strong>Cuenta de demostración</strong> · datos ficticios. Puedes recorrer y simular todo; no se guarda nada.</> : <><strong>Vista de admin · simulación</strong> · así ve su journey {v.preview.label}. Puedes recorrer y simular todo el flujo (check-in, avance, entregas, pulsos, archivos): nada se guarda ni se sube; solo cuenta lo que haga la persona desde su cuenta.</>}</span>
         {v.preview.hiddenNote && <strong className="jr-preview-warn"> {v.preview.hiddenNote}</strong>}</div>
       )}
       <JourneyHero v={v} />
@@ -133,7 +133,10 @@ export function JourneyApp({ v }: { v: JourneyView }) {
           )}
           {/* Vista previa del admin: el bloqueo por pulso se informa, pero la etapa se ve abierta para revisarla. */}
           {v.pulseGate && v.preview && (
-            <p className="jr-remind"><Icon name="alert" size={18} /><span><strong>Vista previa:</strong> esta persona aún no responde el pulso de cierre de {v.pulseGate.prevStage}. En su portal, {v.pulseGate.currentStage} está bloqueada hasta que lo responda.</span></p>
+            <>
+              <PulseGate v={v} onOpen={() => setPulseOpen(true)} />
+              <p className="jr-remind"><Icon name="alert" size={18} /><span><strong>Vista previa:</strong> esto es lo que ve hoy esta persona (puedes simular el pulso). En su portal, {v.pulseGate.currentStage} está bloqueada salvo el check-in de sesiones; aquí abajo la ves abierta para recorrerla.</span></p>
+            </>
           )}
           {v.pulseGate && !v.preview ? (
             <PulseGate v={v} onOpen={() => setPulseOpen(true)} />
@@ -374,8 +377,9 @@ function StageRules({ accepted, preview, onDone }: { accepted: boolean; preview:
         <button
           type="button"
           className="btn"
-          disabled={busy || preview}
+          disabled={busy}
           onClick={async () => {
+            if (preview) { onDone(); return; } // vista previa: simula la confirmación sin guardarla
             setBusy(true);
             const r = await acceptStageRules();
             setBusy(false);
@@ -383,7 +387,7 @@ function StageRules({ accepted, preview, onDone }: { accepted: boolean; preview:
             else setErr(r.message);
           }}
         >
-          {preview ? "Vista previa" : busy ? "Guardando…" : STAGE_RULES.confirm.replace(/\.$/, "")}
+          {busy ? "Guardando…" : STAGE_RULES.confirm.replace(/\.$/, "")}{preview ? " (simulación)" : ""}
         </button>
       )}
     </div>
@@ -511,7 +515,7 @@ function NodeContent({ v, node, stage }: { v: JourneyView; node: PathNode; stage
         {c?.feedback && <div className="jr-feedback"><strong>Feedback de tu última entrega</strong><p>{c.feedback}</p></div>}
         {c?.resources.length ? <ResourceList items={c.resources} /> : null}
         {v.preview ? (
-          <p className="jr-feedback">Aquí el profesional abre la cápsula: video, material y entrega de la tarea.</p>
+          <p className="jr-feedback">Vista previa: el módulo se abre en el camino (cierra esta hoja y tócalo); ahí puedes ver el video, el material y simular la entrega.</p>
         ) : (
           <Link className="jr-cta wide" href={`/mi-journey?m=${node.capsuleId}`} data-autofocus>
             {node.state === "done" ? "Volver a ver la cápsula" : node.cta ?? "Abrir la cápsula"} <Icon name="arrowRight" size={18} />
@@ -540,10 +544,10 @@ function NodeContent({ v, node, stage }: { v: JourneyView; node: PathNode; stage
         )}
         <AiCertProgressView p={v.aicert} />
         <AiCertSelfReport v={v} />
-        {canSubmit && !v.preview && (
+        {canSubmit && (
           <div className="jr-project">
-            <span className="jr-k">Registrar tu resultado</span>
-            <CertificationForm />
+            <span className="jr-k">Registrar tu resultado{v.preview ? " · simulación" : ""}</span>
+            <CertificationForm simulate={Boolean(v.preview)} />
           </div>
         )}
         <AiCertSection audience="profesional" stat={v.certStat} compact id="aic-sheet" />
@@ -740,13 +744,13 @@ function Deliverables({ v, onModule }: { v: JourneyView; onModule: (id: string) 
       {v.lab && (
         <div className="jr-group">
           <h3>AI Lab · avances del proyecto</h3>
-          <LabFiles projectId={v.lab.id} files={v.lab.files} canUpload={!v.preview && v.path.currentLayer === "AI_LAB_SHOWCASE"} myId={v.preview ? undefined : v.myId} />
+          <LabFiles projectId={v.lab.id} files={v.lab.files} canUpload={v.path.currentLayer === "AI_LAB_SHOWCASE"} simulate={Boolean(v.preview)} myId={v.preview ? undefined : v.myId} />
         </div>
       )}
       {v.lab && ["SHOWCASE", "CLOSURE"].includes(v.path.currentLayer) && (
         <div className="jr-group">
           <h3>Showcase · presentación final</h3>
-          <LabFiles projectId={v.lab.id} files={v.lab.files} canUpload={!v.preview && v.path.currentLayer === "SHOWCASE"} myId={v.preview ? undefined : v.myId} final />
+          <LabFiles projectId={v.lab.id} files={v.lab.files} canUpload={v.path.currentLayer === "SHOWCASE"} simulate={Boolean(v.preview)} myId={v.preview ? undefined : v.myId} final />
         </div>
       )}
     </section>

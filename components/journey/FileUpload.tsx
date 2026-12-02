@@ -4,14 +4,16 @@ import { useState } from "react";
 import { requestUpload } from "@/lib/journey/actions";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { Icon } from "@/components/site/Icon";
+import { SIM_PATH } from "./simulation";
 
 export type UploadedFile = { name: string; path: string; size: number };
 type Bucket = "content" | "submissions" | "certificates";
 
 /** Sube archivos a Storage con URL firmada (el servidor valida permisos y tamaño antes). Devuelve el error, si hubo. */
-async function uploadAll(bucket: Bucket, files: File[], waveId: string | undefined, onUploaded: (f: UploadedFile) => void): Promise<string | null> {
+async function uploadAll(bucket: Bucket, files: File[], waveId: string | undefined, onUploaded: (f: UploadedFile) => void, simulate = false): Promise<string | null> {
   let error: string | null = null;
   for (const f of files) {
+    if (simulate) { onUploaded({ name: f.name, path: `${SIM_PATH}${f.name}`, size: f.size }); continue; } // vista previa: no sube nada
     const r = await requestUpload(bucket, f.name, f.size, waveId);
     if (!r.ok || !r.data) { error = r.message; continue; }
     const { error: upErr } = await supabaseBrowser().storage.from(bucket).uploadToSignedUrl(r.data.path, r.data.token, f, { contentType: f.type || undefined });
@@ -29,6 +31,7 @@ export function FileUpload({
   multiple,
   onUploaded,
   label = "Subir archivo",
+  simulate = false,
 }: {
   bucket: Bucket;
   waveId?: string;
@@ -36,6 +39,7 @@ export function FileUpload({
   multiple?: boolean;
   onUploaded: (f: UploadedFile) => void;
   label?: string;
+  simulate?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +58,7 @@ export function FileUpload({
             e.target.value = "";
             setError(null);
             setBusy(true);
-            setError(await uploadAll(bucket, files, waveId, onUploaded));
+            setError(await uploadAll(bucket, files, waveId, onUploaded, simulate));
             setBusy(false);
           }}
         />
@@ -77,6 +81,7 @@ export function DropUpload({
   allowed,
   onUploaded,
   title = "Arrastra tu archivo aquí",
+  simulate = false,
 }: {
   bucket: Bucket;
   accept: string;
@@ -86,6 +91,7 @@ export function DropUpload({
   allowed: (name: string) => boolean;
   onUploaded: (f: UploadedFile) => void;
   title?: string;
+  simulate?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
@@ -99,7 +105,7 @@ export function DropUpload({
     if (big) return setError(`«${big.name}» pesa ${(big.size / 1048576).toFixed(1)} MB y el máximo es ${maxMb} MB.`);
     setError(null);
     setBusy(true);
-    setError(await uploadAll(bucket, files, undefined, onUploaded));
+    setError(await uploadAll(bucket, files, undefined, onUploaded, simulate));
     setBusy(false);
   };
   return (

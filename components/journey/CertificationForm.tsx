@@ -5,8 +5,9 @@ import { useState, useTransition } from "react";
 import { submitCertification } from "@/lib/journey/actions";
 import { FileUpload, type UploadedFile } from "./FileUpload";
 import { Callout } from "@/components/ui";
+import { simOk } from "./simulation";
 
-export function CertificationForm() {
+export function CertificationForm({ simulate = false }: { simulate?: boolean }) {
   const [result, setResult] = useState<"PASSED" | "FAILED">("PASSED");
   const [issuedOn, setIssuedOn] = useState("");
   const [url, setUrl] = useState("");
@@ -34,7 +35,7 @@ export function CertificationForm() {
         </div>
       </div>
       <div className="row">
-        <FileUpload bucket="certificates" accept=".pdf,image/*" label={file ? "Cambiar certificado" : "Subir certificado (PDF o imagen)"} onUploaded={setFile} />
+        <FileUpload bucket="certificates" accept=".pdf,image/*" label={file ? "Cambiar certificado" : "Subir certificado (PDF o imagen)"} onUploaded={setFile} simulate={simulate} />
         {file && <small className="muted">{file.name}</small>}
       </div>
       {msg && <Callout tone={msg.ok ? "ok" : "bad"} title={msg.text} />}
@@ -43,6 +44,7 @@ export function CertificationForm() {
         disabled={pending}
         onClick={() =>
           start(async () => {
+            if (simulate) { setMsg({ ok: true, text: simOk("certificación registrada; quedaría «En verificación».") }); return; }
             const r = await submitCertification({ result, issuedOn, credentialUrl: url, filePath: file?.path ?? null });
             setMsg({ ok: r.ok, text: r.message });
             if (r.ok) router.refresh();

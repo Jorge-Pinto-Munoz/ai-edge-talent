@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { deleteLabFile, labFileUrl, registerLabFile, requestLabUpload } from "@/lib/hub/actions";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { Icon } from "@/components/site/Icon";
+import { simOk } from "@/components/journey/simulation";
 
 export type LabFile = { id: string; name: string; size_bytes: number | null; kind: string; created_at: string; uploaded_by: string | null };
 
@@ -14,8 +15,10 @@ const size = (b: number | null) => (b === null ? "" : b > 1024 * 1024 ? `${(b / 
  * Archivos de un proyecto: descarga con URL firmada; subida si `canUpload`.
  * `final`: muestra y sube solo la presentación final del Showcase; si no, los avances del AI Lab.
  */
-export function LabFiles({ projectId, files: all, canUpload, deleteAll, myId, final = false, empty }: { projectId: string; files: LabFile[]; canUpload: boolean; deleteAll?: boolean; myId?: string; final?: boolean; empty?: string }) {
-  const files = all.filter((f) => (f.kind === "FINAL") === final);
+export function LabFiles({ projectId, files: all, canUpload, deleteAll, myId, final = false, empty, simulate = false }: { projectId: string; files: LabFile[]; canUpload: boolean; deleteAll?: boolean; myId?: string; final?: boolean; empty?: string; simulate?: boolean }) {
+  // Vista previa: los archivos "subidos" quedan solo en pantalla (no se suben ni se registran).
+  const [simFiles, setSimFiles] = useState<LabFile[]>([]);
+  const files = [...all, ...simFiles].filter((f) => (f.kind === "FINAL") === final);
   const canDelete = (f: LabFile) => Boolean(deleteAll || (myId && f.uploaded_by === myId));
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -23,6 +26,7 @@ export function LabFiles({ projectId, files: all, canUpload, deleteAll, myId, fi
 
   const download = async (f: LabFile) => {
     setErr(null);
+    if (f.id.startsWith("sim-")) { setErr("Simulación: este archivo no se subió."); return; }
     const r = await labFileUrl(f.id);
     if (r.ok && r.data) window.location.href = r.data.url; // la URL trae Content-Disposition: attachment
     else setErr(r.message);
@@ -62,6 +66,11 @@ export function LabFiles({ projectId, files: all, canUpload, deleteAll, myId, fi
               const list = Array.from(e.target.files ?? []);
               e.target.value = "";
               setErr(null);
+              if (simulate) {
+                setSimFiles((x) => [...x, ...list.map((f, i) => ({ id: `sim-${Date.now()}-${i}`, name: f.name, size_bytes: f.size, kind: final ? "FINAL" : "PRESENTATION", created_at: new Date().toISOString(), uploaded_by: null }))]);
+                setErr(simOk(`${list.length} archivo(s) subido(s).`));
+                return;
+              }
               setBusy(true);
               for (const f of list) {
                 const r = await requestLabUpload(projectId, f.name, f.size);
@@ -77,7 +86,7 @@ export function LabFiles({ projectId, files: all, canUpload, deleteAll, myId, fi
           />
         </label>
       )}
-      {err && <p className="error" style={{ marginTop: 6 }}>{err}</p>}
+      {err && <p className={err.startsWith("Simulación") ? "ok-text" : "error"} style={{ marginTop: 6 }}>{err}</p>}
     </div>
   );
 }

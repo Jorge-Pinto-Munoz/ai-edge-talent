@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { PulseDef, Question } from "@/lib/pulse/definitions";
 import { submitPulse, type PulseResult } from "@/lib/pulse/actions";
 import { Icon } from "@/components/site/Icon";
+import { simOk } from "@/components/journey/simulation";
 
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
@@ -32,7 +33,7 @@ export function PulseForm({ def, waveId, preview = false, onDone }: { def: Pulse
       className="pulse"
       onSubmit={(e) => {
         e.preventDefault();
-        if (preview) return;
+        if (preview) { setRes({ ok: true, message: simOk("pulso respondido.") }); return; }
         start(async () => {
           const r = await submitPulse(def.key, waveId, a);
           setRes(r);
@@ -45,7 +46,7 @@ export function PulseForm({ def, waveId, preview = false, onDone }: { def: Pulse
       {res && !res.ok && <p className="error" role="alert">{res.message}</p>}
       <div className="pulse-foot">
         <span className="muted"><small>{done} de {required.length} respondidas</small></span>
-        <button className="btn" disabled={pending || preview || done < required.length}>{preview ? "Vista previa: no se envía" : pending ? "Enviando…" : "Enviar respuestas"}</button>
+        <button className="btn" disabled={pending || done < required.length}>{preview ? "Enviar respuestas (simulación)" : pending ? "Enviando…" : "Enviar respuestas"}</button>
       </div>
     </form>
   );

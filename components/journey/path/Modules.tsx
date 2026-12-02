@@ -98,7 +98,8 @@ export function ModuleItem({ id, m, open, locked, preview, onToggle, onPlay }: {
                 <li>
                   <strong>{m.challenge ? "Sube la misma plantilla completada" : "Entrega tu trabajo"}</strong>
                   <p className="muted mod-note">Formatos aceptados: {formatsLabel(m.formats)}. Al enviarla, el módulo queda entregado y en revisión; lo aprueba el equipo AI Edge Talent y verás el feedback aquí.</p>
-                  {preview ? <p className="mod-note">Vista previa: los envíos están desactivados.</p> : <TaskForm capsuleId={id} template={m.challenge} formats={m.formats} blockedReason={m.blocked} />}
+                  {preview && <p className="mod-note">Vista previa: puedes simular la entrega; no se sube ni se guarda nada.</p>}
+                  <TaskForm capsuleId={id} template={m.challenge} formats={m.formats} blockedReason={m.blocked} simulate={preview} />
                 </li>
               </ol>
               {m.submissions.length > 0 && (
