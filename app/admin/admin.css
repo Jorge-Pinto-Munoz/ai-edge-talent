@@ -869,3 +869,12 @@
 .cert-name { display: block; font-size: 0.8rem; font-weight: 700; color: var(--deep-teal, var(--brand)); }
 .cert-assign select { min-width: 220px; max-width: 100%; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); font: inherit; font-size: 0.86rem; }
 .cert-assign { display: inline-grid; gap: 2px; }
+
+/* Role Enablement · avance AI CERT reportado en el check-in */
+.res-prog { display: inline-flex; align-items: center; gap: 8px; }
+.res-prog-bar { width: 80px; height: 8px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.res-prog-bar > span { display: block; height: 100%; background: #2e9e5b; border-radius: inherit; }
+.res-comments { border-left: 3px solid var(--border); padding: 4px 12px; margin: 4px 0 12px; }
+.res-comments ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.res-comments li span { font-size: .85rem; color: var(--muted, #6b7280); }
+.res-comments li p { margin: 2px 0 0; white-space: pre-line; }

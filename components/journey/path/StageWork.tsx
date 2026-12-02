@@ -21,41 +21,59 @@ export function SessionSheet({ v, n }: { v: JourneyView; n: number }) {
   const [pending, start] = useTransition();
   const held = Boolean(s?.heldOn && s.heldOn <= v.today);
   const closed = v.stageGate?.layer === "ROLE_ENABLEMENT" && !v.stageGate.open;
-  const canCheckIn = !v.preview && !closed && v.path.currentLayer === "ROLE_ENABLEMENT" && !s?.checkedInAt;
+  const inRe = v.path.currentLayer === "ROLE_ENABLEMENT";
+  const canCheckIn = !v.preview && inRe;
+  const [editing, setEditing] = useState(!s?.checkedInAt);
+  const [f, setF] = useState({ percent: s?.checkinPercent ?? v.aicert?.percent ?? "", note: s?.checkinNote ?? "" } as { percent: number | string; note: string });
+  const cert = v.aicert?.specialistCourse;
   return (
     <div className="jr-sheet-stack">
       <ul className="jr-meta">
         <li><Icon name="calendar" size={16} /> Semana {n}{s?.heldOn ? ` · ${fmtYmd(s.heldOn)}` : " · fecha por confirmar"}{s?.startsAt ? ` · ${s.startsAt}${s.endsAt ? `–${s.endsAt}` : ""}` : ""}</li>
         {s?.materials.length ? <li><Icon name="download" size={16} /> {s.materials.length} material(es)</li> : null}
       </ul>
-      {closed && <div className="jr-feedback"><p>El equipo aún no habilita Role Enablement para tu Wave. Te avisaremos por correo; ahí verás aquí las notas y el material de cada sesión.</p></div>}
-      {s?.title && <h4 style={{ margin: 0 }}>{s.title}</h4>}
-      {s?.studentNotes ? (
-        <div className="jr-feedback"><strong>Notas de tu AI Coach</strong><p style={{ whiteSpace: "pre-line" }}>{s.studentNotes}</p></div>
-      ) : (
-        <p className="muted">{held ? "Tu AI Coach aún no deja notas de esta sesión." : "Después de la sesión, tu AI Coach deja aquí sus notas y el material."}</p>
-      )}
-      {s?.nextClass && <div className="jr-feedback"><strong>Para la próxima clase</strong><p style={{ whiteSpace: "pre-line" }}>{s.nextClass}</p></div>}
-      {s?.materials.length ? <div className="dl-list">{s.materials.map((m) => <DownloadButton key={m.path} bucket="content" path={m.path} name={m.name} size={m.size} />)}</div> : null}
 
-      <div className="jr-project">
-        <span className="jr-k">Tu check-in</span>
-        {s?.checkedInAt ? (
-          <p style={{ margin: 0 }}><Icon name="check" size={16} /> Hiciste check-in el {fmtDate(s.checkedInAt)}.</p>
+      <div className="jr-project checkin-box">
+        <span className="jr-k">Tu check-in de la sesión {n}</span>
+        {s?.checkedInAt && !editing ? (
+          <>
+            <p style={{ margin: 0 }}><Icon name="check" size={16} /> Hiciste check-in el {fmtDate(s.checkedInAt)}{s.checkinPercent !== null ? <> · avance AI CERT <strong>{s.checkinPercent} %</strong></> : null}.</p>
+            {s.checkinNote && <p className="muted" style={{ margin: 0, whiteSpace: "pre-line" }}>«{s.checkinNote}»</p>}
+            {canCheckIn && <button type="button" className="link-btn" style={{ alignSelf: "start" }} onClick={() => setEditing(true)}>Actualizar mi avance o comentario</button>}
+          </>
         ) : (
-          <p className="muted" style={{ margin: 0 }}>Marca que fuiste a la sesión. No reemplaza la asistencia que registra tu AI Coach: se cruzan para tu seguimiento.</p>
+          <p className="muted" style={{ margin: 0 }}>Marca que fuiste a la sesión y anota tu % de avance en AI CERT{cert ? ` (${cert})` : ""}: lo ves en tu plataforma de estudiante AI CERT. Tu AI Coach ve el avance de todo el grupo.</p>
         )}
         {s && s.attended !== null && <p style={{ margin: 0 }}><small className="muted">Asistencia registrada por tu AI Coach:</small> <strong>{s.attended ? "Asististe" : "No asististe"}</strong></p>}
-        {v.preview && !s?.checkedInAt && v.path.currentLayer === "ROLE_ENABLEMENT" && (
+        {v.preview && inRe && !s?.checkedInAt && (
           <button type="button" className="jr-cta" disabled title="Vista previa: los envíos están desactivados"><Icon name="check" size={18} /> Fui a la sesión · hacer check-in</button>
         )}
-        {canCheckIn && (
-          <button type="button" className="jr-cta" disabled={pending} onClick={() => start(async () => { const r = await checkInSession(n); setMsg(r); if (r.ok) router.refresh(); })}>
-            <Icon name="check" size={18} /> {pending ? "Registrando…" : "Fui a la sesión · hacer check-in"}
-          </button>
+        {canCheckIn && editing && (
+          <form className="stack" style={{ gap: 10 }} onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await checkInSession(n, { percent: f.percent, note: f.note }); setMsg(r); if (r.ok) { setEditing(false); router.refresh(); } }); }}>
+            <label className="field">Tu % de avance en AI CERT
+              <span className="row" style={{ gap: 8, alignItems: "center" }}>
+                <input type="number" required min={0} max={100} step={1} inputMode="numeric" value={f.percent} onChange={(e) => setF({ ...f, percent: e.target.value })} style={{ maxWidth: 110 }} aria-describedby={`ck-h-${n}`} /> <span>%</span>
+              </span>
+              <small id={`ck-h-${n}`} className="muted">Copia el % que muestra tu curso en la plataforma AI CERT.</small>
+            </label>
+            <label className="field">Comentario sobre la clase (opcional)
+              <textarea rows={3} maxLength={1000} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Qué te sirvió, qué dudas te quedaron, qué te gustaría reforzar" />
+            </label>
+            <button type="submit" className="jr-cta" disabled={pending}><Icon name="check" size={18} /> {pending ? "Registrando…" : s?.checkedInAt ? "Guardar cambios" : "Fui a la sesión · hacer check-in"}</button>
+          </form>
         )}
         <Note msg={msg} />
       </div>
+
+      {closed && <div className="jr-feedback"><p>Las notas y el material de cada sesión aparecerán aquí cuando el equipo habilite Role Enablement para tu Wave. El check-in ya puedes hacerlo.</p></div>}
+      {s?.title && <h4 style={{ margin: 0 }}>{s.title}</h4>}
+      {!closed && (s?.studentNotes ? (
+        <div className="jr-feedback"><strong>Notas de tu AI Coach</strong><p style={{ whiteSpace: "pre-line" }}>{s.studentNotes}</p></div>
+      ) : (
+        <p className="muted">{held ? "Tu AI Coach aún no deja notas de esta sesión." : "Después de la sesión, tu AI Coach deja aquí sus notas y el material."}</p>
+      ))}
+      {s?.nextClass && <div className="jr-feedback"><strong>Para la próxima clase</strong><p style={{ whiteSpace: "pre-line" }}>{s.nextClass}</p></div>}
+      {s?.materials.length ? <div className="dl-list">{s.materials.map((m) => <DownloadButton key={m.path} bucket="content" path={m.path} name={m.name} size={m.size} />)}</div> : null}
     </div>
   );
 }

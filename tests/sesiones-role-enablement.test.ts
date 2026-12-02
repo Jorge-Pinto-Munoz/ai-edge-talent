@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attendanceMatch, cleanSelfProgress, cleanSession, type SessionInput } from "@/lib/teacher/sessions-rules";
+import { attendanceMatch, cleanCheckin, cleanSelfProgress, cleanSession, type SessionInput } from "@/lib/teacher/sessions-rules";
 
 const base: SessionInput = { waveId: "w", n: 1, heldOn: "2026-11-03", startsAt: "18:00", endsAt: "19:30", title: " Prompting ", studentNotes: " notas ", nextClass: "", adminComments: "", interventions: "", materials: [], attendance: [] };
 
@@ -35,5 +35,16 @@ describe("sesiones de Role Enablement", () => {
     expect(() => cleanSelfProgress({ course: "X", tramo: 1, percent: 1, note: "" })).toThrow();
     expect(() => cleanSelfProgress({ course: "INTRO", tramo: 6, percent: 1, note: "" })).toThrow(/tramo/);
     expect(() => cleanSelfProgress({ course: "INTRO", tramo: 1, percent: 101, note: "" })).toThrow(/porcentaje/);
+  });
+});
+
+describe("check-in con % de avance AI CERT", () => {
+  it("exige un % entre 0 y 100 y recorta el comentario", () => {
+    expect(cleanCheckin({ percent: "45", note: "  buena clase " })).toEqual({ percent: 45, note: "buena clase" });
+    expect(cleanCheckin({ percent: 0 })).toEqual({ percent: 0, note: null });
+    expect(() => cleanCheckin({ percent: "" })).toThrow(/avance/);
+    expect(() => cleanCheckin({ percent: null })).toThrow(/avance/);
+    expect(() => cleanCheckin({ percent: 120 })).toThrow(/avance/);
+    expect(cleanCheckin({ percent: 10, note: "x".repeat(2000) }).note).toHaveLength(1000);
   });
 });

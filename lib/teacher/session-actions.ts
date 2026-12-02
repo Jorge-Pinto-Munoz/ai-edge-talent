@@ -8,9 +8,7 @@ import { audit } from "@/lib/identity/service";
 import { DEMO_READONLY, isDemoEmail } from "@/lib/identity/demo";
 import { errorText } from "@/lib/text/errors";
 import { todayChile } from "./rules";
-import { stageIsOpen } from "@/lib/journey/opening";
-import { assertPreviousPulses } from "@/lib/journey/pulse-gate";
-import { RE_SESSIONS, cleanSelfProgress, cleanSession, type SessionInput, type SessionN } from "./sessions-rules";
+import { RE_SESSIONS, cleanCheckin, cleanSelfProgress, cleanSession, type SessionInput, type SessionN } from "./sessions-rules";
 
 export type Result<T = undefined> = { ok: boolean; message: string; data?: T };
 const fail = (e: unknown): Result<never> => ({ ok: false, message: errorText(e) });
@@ -100,31 +98,46 @@ async function myCandidate() {
 }
 
 /** «Fui a la sesión»: check-in del profesional. No es la asistencia oficial (esa la marca el profesor). */
-export async function checkInSession(n: number, note = ""): Promise<Result> {
+export async function checkInSession(n: number, input: { percent: number | string | null; note?: string }): Promise<Result> {
   try {
     const { viewer, c } = await myCandidate();
     if (c.journey_layer !== "ROLE_ENABLEMENT") throw new Error("El check-in de sesiones es de Role Enablement.");
-    if (!(await stageIsOpen(c.wave_id, "ROLE_ENABLEMENT"))) throw new Error("Role Enablement aún no está habilitada para tu Wave.");
     if (!RE_SESSIONS.includes(n as SessionN)) throw new Error("Sesión no válida.");
+    // El check-in (asistencia + % de avance) no espera la habilitación de la etapa ni el pulso pendiente:
+    // es seguimiento, no contenido, y el AI Coach lo necesita de todos.
+    const x = cleanCheckin(input);
     const svc = supabaseService();
-    await assertPreviousPulses(c.id, "ROLE_ENABLEMENT", svc);
-    const { error } = await svc.from("re_session_checkins").upsert({ wave_id: c.wave_id, n, candidate_id: c.id, note: note.trim().slice(0, 300) || null }, { onConflict: "wave_id,n,candidate_id", ignoreDuplicates: true });
+    const now = new Date().toISOString();
+    const { data: prev } = await svc.from("re_session_checkins").select("n").eq("wave_id", c.wave_id).eq("n", n).eq("candidate_id", c.id).maybeSingle();
+    const { error } = prev
+      ? await svc.from("re_session_checkins").update({ note: x.note, progress_percent: x.percent, updated_at: now }).eq("wave_id", c.wave_id).eq("n", n).eq("candidate_id", c.id)
+      : await svc.from("re_session_checkins").insert({ wave_id: c.wave_id, n, candidate_id: c.id, note: x.note, progress_percent: x.percent });
     if (error) throw error;
-    await audit("re_session.checkin", { actor: viewer.id, candidateId: c.id, waveId: c.wave_id, details: { n }, eventKey: `re-checkin:${c.id}:${n}` }, svc);
+    await saveSelfProgress(c.id, viewer.id, x.percent, svc);
+    await audit("re_session.checkin", { actor: viewer.id, candidateId: c.id, waveId: c.wave_id, details: { n, percent: x.percent, updated: Boolean(prev) } }, svc);
     revalidatePath("/mi-journey");
     revalidatePath(`/admin/journey/${c.wave_id}`, "layout");
-    return { ok: true, message: `Check-in de la Sesión ${n} registrado.` };
+    revalidatePath(`/admin/profesor/${c.wave_id}`);
+    return { ok: true, message: prev ? `Check-in de la Sesión ${n} actualizado (${x.percent} % de avance).` : `Check-in de la Sesión ${n} registrado con ${x.percent} % de avance.` };
   } catch (e) {
     return fail(e);
   }
 }
 
-/** El profesional reporta su avance en la plataforma AI CERT (queda marcado como «reportado por el profesional»). */
+/** Guarda el % de avance AI CERT reportado por el profesional (conserva el curso y tramo que tenga). */
+async function saveSelfProgress(candidateId: string, by: string, percent: number, svc: ReturnType<typeof supabaseService>) {
+  const now = new Date().toISOString();
+  const { data: cur } = await svc.from("aicert_progress").select("candidate_id").eq("candidate_id", candidateId).maybeSingle();
+  const { error } = cur
+    ? await svc.from("aicert_progress").update({ percent, updated_at: now, updated_by: by, self_reported_at: now }).eq("candidate_id", candidateId)
+    : await svc.from("aicert_progress").insert({ candidate_id: candidateId, percent, updated_at: now, updated_by: by, self_reported_at: now });
+  if (error) throw error;
+}
+
 export async function reportMyAicertProgress(input: { course: string; tramo: number; percent: number; note: string }): Promise<Result> {
   try {
     const { viewer, c } = await myCandidate();
     if (c.journey_layer !== "ROLE_ENABLEMENT") throw new Error("El avance AI CERT se reporta durante Role Enablement.");
-    await assertPreviousPulses(c.id, "ROLE_ENABLEMENT");
     const x = cleanSelfProgress(input);
     const now = new Date().toISOString();
     const svc = supabaseService();

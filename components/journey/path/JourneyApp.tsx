@@ -221,7 +221,7 @@ function PulseGate({ v, onOpen }: { v: JourneyView; onOpen: () => void }) {
       <div className="jr-next-txt">
         <span className="jr-next-eyebrow">¡Felicitaciones! Cerraste {g.prevStage}</span>
         <h2 id="jr-pg-t">Responde el pulso para continuar con {g.currentStage}</h2>
-        <p>Son 2 minutos: cuéntanos cómo te fue en {g.prevStage}. Es obligatorio y es lo único que falta para habilitarte {g.currentStage}.</p>
+        <p>Son 2 minutos: cuéntanos cómo te fue en {g.prevStage}. Es obligatorio y es lo único que falta para habilitarte {g.currentStage}.{v.path.currentLayer === "ROLE_ENABLEMENT" ? " Mientras tanto, igual puedes hacer el check-in de tus sesiones con tu % de avance AI CERT." : ""}</p>
       </div>
       <button type="button" className="jr-cta" onClick={onOpen} aria-haspopup="dialog" data-autofocus>Responder el pulso <Icon name="arrowRight" size={18} /></button>
     </section>
@@ -478,7 +478,8 @@ function PathView({ v, stages, onNode, onGuide, mod, onModule, onPlay }: { v: Jo
 
 /* ───────── Contenido de cada hito (en la hoja) ───────── */
 function NodeContent({ v, node, stage }: { v: JourneyView; node: PathNode; stage: PathStage }) {
-  if (v.pulseGate && !v.preview && stage.layer === v.path.currentLayer) {
+  // El check-in de sesión (asistencia + % de avance AI CERT) sigue disponible aunque falte el pulso.
+  if (v.pulseGate && !v.preview && stage.layer === v.path.currentLayer && node.kind !== "session") {
     return (
       <div className="jr-sheet-stack">
         <div className="jr-locked"><Icon name="chat" size={22} /><p>Antes de continuar con {v.pulseGate.currentStage}, responde el pulso de cierre de {v.pulseGate.prevStage} (2 minutos). Lo encuentras arriba, en tu camino.</p></div>

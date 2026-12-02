@@ -82,3 +82,11 @@ export function cleanSelfProgress(x: { course: string; tramo: number; percent: n
   if (!(percent >= 0 && percent <= 100)) throw new Error("El porcentaje va de 0 a 100.");
   return { course: x.course, tramo, percent, note: x.note.trim().slice(0, 500) || null };
 }
+
+/** Check-in de una sesión: % de avance AI CERT obligatorio (0 a 100) y comentario opcional sobre la clase. */
+export function cleanCheckin(x: { percent: unknown; note?: string | null }): { percent: number; note: string | null } {
+  const raw = x.percent;
+  const percent = typeof raw === "string" && raw.trim() === "" ? NaN : Math.round(Number(raw));
+  if (raw === null || raw === undefined || !Number.isFinite(percent) || percent < 0 || percent > 100) throw new Error("Indica tu % de avance en AI CERT (0 a 100).");
+  return { percent, note: (x.note ?? "").trim().slice(0, 1000) || null };
+}

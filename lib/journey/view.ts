@@ -37,9 +37,10 @@ export async function buildJourneyView(j: Journey, viewerId: string, preview: Jo
   }
   // Role Enablement: las 4 sesiones del profesor (material, notas, check-in). AI Lab / Showcase: la plantilla oficial.
   const layerNow = j.candidate.journey_layer as Layer | null;
-  // Sesiones: se ven desde que Role Enablement está habilitada para su Wave.
+  // Sesiones: notas y material del AI Coach desde que Role Enablement está habilitada para su Wave;
+  // el check-in con su % de avance AI CERT está disponible siempre que esté en Role Enablement.
   const reOpen = layerNow !== "ROLE_ENABLEMENT" || (await stageOpen(j.candidate.wave_id, "ROLE_ENABLEMENT"));
-  const sessions = reOpen && layerNow && ["ROLE_ENABLEMENT", "AI_LAB_SHOWCASE", "SHOWCASE", "CLOSURE"].includes(layerNow) ? await mySessions(j.candidate.wave_id, j.candidate.id) : [];
+  const sessions = layerNow && ["ROLE_ENABLEMENT", "AI_LAB_SHOWCASE", "SHOWCASE", "CLOSURE"].includes(layerNow) ? await mySessions(j.candidate.wave_id, j.candidate.id, { content: reOpen }) : [];
   const template = layerNow && ["AI_LAB_SHOWCASE", "SHOWCASE", "CLOSURE"].includes(layerNow) ? await showcaseTemplate() : null;
   const today = todayChile();
   const labFinal = Boolean(j.lab?.lab_project_files.some((f) => f.kind === "FINAL"));
