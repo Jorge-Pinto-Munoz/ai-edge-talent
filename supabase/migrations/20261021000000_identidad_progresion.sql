@@ -94,7 +94,7 @@ $$;
 
 -- ───────────── Delivery por Wave y asignación de profesionales ─────────────
 alter table public.wave_staff drop constraint if exists wave_staff_role_check;
-alter table public.wave_staff add constraint wave_staff_role_check check (role in ('profesor', 'hub', 'delivery'));
+alter table public.wave_staff add constraint wave_staff_role_check check (role in ('profesor', 'hub', 'delivery', 'mentor'));  -- 'mentor' = AI Coach (20261122): sin él, re-ejecutar fallaba
 
 -- Un Delivery responsable por profesional (el historial queda en audit_log).
 create table if not exists public.delivery_assignments (

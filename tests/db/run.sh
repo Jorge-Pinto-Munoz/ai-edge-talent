@@ -11,7 +11,9 @@ ARGS=(-f "$TMP/supabase-stub.sql"); for m in $MIGS; do ARGS+=(-f "$TMP/$m"); don
 run psql -v ON_ERROR_STOP=1 -q -d "$DB" "${ARGS[@]}"
 # Las migraciones deben poder re-ejecutarse (p.ej. tras una ejecución parcial en el SQL Editor).
 REARGS=(); for m in $MIGS; do REARGS+=(-f "$TMP/$m"); done; REARGS+=(-f "$TMP/seed.sql")
-run psql -v ON_ERROR_STOP=1 -q -d "$DB" "${REARGS[@]}" 2>&1 | grep -v "NOTICE" || true
+# Como en producción: ya hay un AI Coach (rol 'mentor') asignado a una Wave.
+run psql -v ON_ERROR_STOP=1 -q -d "$DB" -c "insert into public.wave_staff (wave_id, email, role) select id, 'coach.prueba@example.com', 'mentor' from public.waves limit 1 on conflict do nothing"
+RE_OUT="$(run psql -v ON_ERROR_STOP=1 -q -d "$DB" "${REARGS[@]}" 2>&1)" || { echo "$RE_OUT" | grep -v NOTICE; echo "FALLÓ la re-ejecución de migraciones"; run dropdb "$DB"; exit 1; }
 echo "re-ejecución de migraciones: OK"
 OUT="$(run psql -q -d "$DB" -f "$TMP/rls_test.sql" -f "$TMP/journey_rls_test.sql" -f "$TMP/talent_rls_test.sql" -f "$TMP/profesor_hub_rls_test.sql" -f "$TMP/control_accesos_test.sql" 2>&1)" || { echo "$OUT"; echo "FALLÓ (error en prueba)"; run dropdb "$DB"; exit 1; }; echo "$OUT"
 run dropdb "$DB"
