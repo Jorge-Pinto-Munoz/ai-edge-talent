@@ -45,11 +45,12 @@ export function SessionSheet({ v, n }: { v: JourneyView; n: number }) {
           <p className="muted" style={{ margin: 0 }}>Marca que fuiste a la sesión y anota tu % de avance en AI CERT{cert ? ` (${cert})` : ""}: lo ves en tu plataforma de estudiante AI CERT. Tu AI Coach ve el avance de todo el grupo.</p>
         )}
         {s && s.attended !== null && <p style={{ margin: 0 }}><small className="muted">Asistencia registrada por tu AI Coach:</small> <strong>{s.attended ? "Asististe" : "No asististe"}</strong></p>}
-        {v.preview && inRe && !s?.checkedInAt && (
-          <button type="button" className="jr-cta" disabled title="Vista previa: los envíos están desactivados"><Icon name="check" size={18} /> Fui a la sesión · hacer check-in</button>
+        {v.preview && inRe && (
+          <p className="jr-remind" style={{ margin: 0 }}><Icon name="alert" size={16} /><span><strong>Vista previa:</strong> así ve la persona su check-in. Los campos están desactivados aquí; el check-in y el % de avance los registra ella desde su cuenta.</span></p>
         )}
-        {canCheckIn && editing && (
-          <form className="stack" style={{ gap: 10 }} onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await checkInSession(n, { percent: f.percent, note: f.note }); setMsg(r); if (r.ok) { setEditing(false); router.refresh(); } }); }}>
+        {inRe && ((v.preview && !s?.checkedInAt) || (canCheckIn && editing)) && (
+          <form className="stack" style={{ gap: 10 }} onSubmit={(e) => { e.preventDefault(); if (v.preview) return; start(async () => { const r = await checkInSession(n, { percent: f.percent, note: f.note }); setMsg(r); if (r.ok) { setEditing(false); router.refresh(); } }); }}>
+            <fieldset disabled={Boolean(v.preview)} className="stack" style={{ gap: 10, border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             <label className="field">Tu % de avance en AI CERT
               <span className="row" style={{ gap: 8, alignItems: "center" }}>
                 <input type="number" required min={0} max={100} step={1} inputMode="numeric" value={f.percent} onChange={(e) => setF({ ...f, percent: e.target.value })} style={{ maxWidth: 110 }} aria-describedby={`ck-h-${n}`} /> <span>%</span>
@@ -60,6 +61,7 @@ export function SessionSheet({ v, n }: { v: JourneyView; n: number }) {
               <textarea rows={3} maxLength={1000} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Qué te sirvió, qué dudas te quedaron, qué te gustaría reforzar" />
             </label>
             <button type="submit" className="jr-cta" disabled={pending}><Icon name="check" size={18} /> {pending ? "Registrando…" : s?.checkedInAt ? "Guardar cambios" : "Fui a la sesión · hacer check-in"}</button>
+            </fieldset>
           </form>
         )}
         <Note msg={msg} />

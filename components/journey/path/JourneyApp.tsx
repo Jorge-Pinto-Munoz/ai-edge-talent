@@ -443,7 +443,7 @@ function PathView({ v, stages, onNode, onGuide, mod, onModule, onPlay }: { v: Jo
               <li className="jr-step jr-past-toggle">
                 <button type="button" className="jr-step-btn" aria-expanded={showPast} onClick={() => setShowPast((x) => !x)}>
                   <span className="jr-dot" aria-hidden="true"><Icon name="calendar" size={18} /></span>
-                  <span className="jr-step-txt"><strong>Sesiones anteriores ({s.nodes.filter(isPast).length})</strong><small>{showPast ? "Ocultar" : "Ver notas, material y tu check-in"}</small></span>
+                  <span className="jr-step-txt"><strong>Sesiones anteriores ({s.nodes.filter(isPast).length})</strong><small>{showPast ? "Ocultar" : (() => { const miss = s.nodes.filter((n) => isPast(n) && n.state !== "done").length; return miss ? `${miss} sin check-in · ábrelas para hacerlo` : "Ver notas, material y tu check-in"; })()}</small></span>
                   <Icon name="chevronDown" size={18} className={`jr-step-chev${showPast ? " up" : ""}`} />
                 </button>
               </li>
